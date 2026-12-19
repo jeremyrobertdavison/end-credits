@@ -1,0 +1,48 @@
+name: Create Foundry Release
+
+on:
+  push:
+    branches: [main]
+    paths: [module.json]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: foundry-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate and package
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(jq -er '.version' module.json)"
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          TAG="v$VERSION"
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "$TAG" ]]; then exit 1; fi
+          node --check scripts/end-credits.js
+          test -f styles/end-credits.css
+          zip -r end-credits.zip module.json scripts styles README.md CHANGELOG.md LICENSE
+          unzip -t end-credits.zip
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.build.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; not replacing it."
+            exit 0
+          fi
+          gh release create "$TAG" end-credits.zip module.json --target "$GITHUB_SHA" --title "$TAG" --generate-notes --latest
