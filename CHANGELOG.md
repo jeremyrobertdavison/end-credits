@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.6] - 2026-12-19
+
+### Added
+- Optional per-credit-card background images with a Foundry file picker, thumbnail and default reset.
+- Synchronized image changes on card transitions, including loops and late joins.
+- Preload distinct background images without delaying playback; blank card images inherit the existing default background.
+
 ## [1.0.5] - 2026-12-19
 
 ### Added

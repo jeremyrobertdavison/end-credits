@@ -72,7 +72,8 @@ function normalizeCredit(raw = {}) {
     id: String(raw.id || randomId("credit")),
     eyebrow: String(raw.eyebrow ?? "").slice(0, 160),
     main: String(raw.main ?? "").slice(0, 300),
-    detail: String(raw.detail ?? "").slice(0, 500)
+    detail: String(raw.detail ?? "").slice(0, 500),
+    backgroundImage: String(raw.backgroundImage ?? "").trim().slice(0, 2048)
   };
 }
 
@@ -317,7 +318,7 @@ function buildManagerContent(config) {
           <input class="ec-background-opacity" type="range" min="0" max="100" step="1" value="${Math.round(config.backgroundOpacity * 100)}">
         </label>
         <label class="ec-background-image-field">
-          <span>Background image</span>
+          <span>Default background image</span>
           <div class="ec-file-row">
             <input class="ec-background-image" type="text" value="">
             <button type="button" class="ec-browse-background" title="Browse Foundry files"><i class="fa-solid fa-folder-open"></i> Browse</button>
@@ -352,7 +353,7 @@ function buildManagerContent(config) {
       <div class="ec-editor-toolbar">
         <div>
           <h2>Credit Cards</h2>
-          <p>Each card receives an equal share of the total runtime.</p>
+          <p>Each card receives an equal share of the total runtime. Leave its image blank to use the default background.</p>
         </div>
         <div class="ec-toolbar-actions">
           <button type="button" class="ec-preview-button"><i class="fa-solid fa-eye"></i> Preview</button>
@@ -470,8 +471,7 @@ function refreshBackgroundPreview(root) {
   preview.classList.toggle("is-empty", !path);
 }
 
-function openBackgroundImagePicker(root) {
-  const input = root?.querySelector?.(".ec-background-image");
+function openBackgroundImagePicker(root, input = root?.querySelector?.(".ec-background-image")) {
   if (!input) return;
 
   const FilePicker = globalThis.foundry?.applications?.apps?.FilePicker ?? globalThis.FilePicker;
@@ -488,7 +488,6 @@ function openBackgroundImagePicker(root) {
       callback: path => {
         input.value = path ?? "";
         input.dispatchEvent(new Event("input", { bubbles: true }));
-        refreshBackgroundPreview(root);
       }
     });
     const rendered = picker.render({ force: true });
@@ -533,6 +532,46 @@ function buildCreditRow(credit) {
     makeField("Detail / subtitle", "detail", credit.detail, 500)
   );
 
+  const artField = document.createElement("div");
+  artField.className = "ec-card-art-field";
+  const artLabel = document.createElement("label");
+  const artTitle = document.createElement("span");
+  artTitle.textContent = "Card background image (optional)";
+  const artInput = document.createElement("input");
+  artInput.type = "text";
+  artInput.dataset.field = "backgroundImage";
+  artInput.maxLength = 2048;
+  artInput.placeholder = "Use default background";
+  artInput.value = credit.backgroundImage ?? "";
+  artLabel.append(artTitle, artInput);
+
+  const artButtons = document.createElement("div");
+  artButtons.className = "ec-card-art-buttons";
+  const browse = document.createElement("button");
+  browse.type = "button";
+  browse.textContent = "Browse";
+  browse.addEventListener("click", () => openBackgroundImagePicker(row, artInput));
+  const clear = document.createElement("button");
+  clear.type = "button";
+  clear.textContent = "Use default";
+  clear.addEventListener("click", () => {
+    artInput.value = "";
+    artInput.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  artButtons.append(browse, clear);
+  const thumbnail = document.createElement("div");
+  thumbnail.className = "ec-card-art-thumbnail";
+  thumbnail.setAttribute("aria-hidden", "true");
+  const refreshThumbnail = () => {
+    const path = artInput.value.trim();
+    thumbnail.style.backgroundImage = path ? `url(${JSON.stringify(path)})` : "none";
+    thumbnail.hidden = !path;
+  };
+  artInput.addEventListener("input", refreshThumbnail);
+  refreshThumbnail();
+  artField.append(artLabel, artButtons, thumbnail);
+  fields.append(artField);
+
   row.append(controls, fields);
 
   controls.querySelector(".ec-move-up").addEventListener("click", () => {
@@ -561,7 +600,8 @@ function collectManagerConfig(root) {
     id: row.dataset.creditId || randomId("credit"),
     eyebrow: row.querySelector('[data-field="eyebrow"]')?.value ?? "",
     main: row.querySelector('[data-field="main"]')?.value ?? "",
-    detail: row.querySelector('[data-field="detail"]')?.value ?? ""
+    detail: row.querySelector('[data-field="detail"]')?.value ?? "",
+    backgroundImage: row.querySelector('[data-field="backgroundImage"]')?.value ?? ""
   }));
 
   return normalizeConfig({
@@ -666,13 +706,24 @@ function playCredits(rawConfig, startTime, playbackId, { preview = false } = {})
   overlay.style.setProperty("--ec-accent", config.accentColor);
   overlay.style.setProperty("--ec-scale", String(config.fontScale));
 
-  if (config.backgroundImage) {
-    const backgroundImage = document.createElement("div");
-    backgroundImage.className = "ec-background-image-layer";
-    backgroundImage.style.backgroundImage = `url(${JSON.stringify(config.backgroundImage)})`;
-    backgroundImage.style.opacity = String(config.backgroundOpacity);
-    overlay.append(backgroundImage);
+  const backgroundImage = document.createElement("div");
+  backgroundImage.className = "ec-background-image-layer";
+  backgroundImage.style.opacity = String(config.backgroundOpacity);
+  overlay.append(backgroundImage);
+
+  // Warm the browser cache without delaying the synchronized playback clock.
+  const preloaded = new Map();
+  for (const path of new Set([config.backgroundImage, ...config.credits.map(credit => credit.backgroundImage)])) {
+    if (!path) continue;
+    const image = new Image();
+    image.src = path;
+    preloaded.set(path, image);
   }
+  const setCardBackground = credit => {
+    const path = credit.backgroundImage || config.backgroundImage;
+    backgroundImage.style.backgroundImage = path ? `url(${JSON.stringify(path)})` : "none";
+  };
+  setCardBackground(config.credits[0]);
 
   const stage = document.createElement("div");
   stage.className = "ec-stage";
@@ -760,6 +811,7 @@ function playCredits(rawConfig, startTime, playbackId, { preview = false } = {})
     if (index !== shownIndex) {
       shownIndex = index;
       const credit = config.credits[index];
+      setCardBackground(credit);
       eyebrow.textContent = credit.eyebrow;
       main.textContent = credit.main;
       detail.textContent = credit.detail;
@@ -781,7 +833,7 @@ function playCredits(rawConfig, startTime, playbackId, { preview = false } = {})
   };
 
   animationFrame = requestAnimationFrame(renderFrame);
-  activePlayback = { overlay, animationFrame, playbackId, preview };
+  activePlayback = { overlay, animationFrame, playbackId, preview, preloaded };
 }
 
 function stopLocalCredits() {

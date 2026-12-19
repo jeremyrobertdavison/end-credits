@@ -25,7 +25,7 @@ The GM creates a list of credit cards, chooses the total runtime, and End Credit
 - Optional progress bar.
 - Optional **Loop until stopped**: repeats the configured sequence in sync until the GM stops playback.
 - Configurable base background, text, accent color, and text scale.
-- Optional background artwork selected with Foundry's native File Picker.
+- Optional default and per-credit-card background artwork selected with Foundry's native File Picker.
 - Adjustable background artwork opacity (0–100%) over a black default base.
 - World-level persistence for credit configuration.
 - Macro API for automation or custom controls.
@@ -106,9 +106,11 @@ Each block above can be its own credit card. Use **Add Player** for player/chara
 
 ## Background Artwork
 
-The configuration window includes a **Background image** field with a **Browse** button that opens Foundry's native File Picker. The selected image fills the end-credit screen and is layered over the base background color. The default base is black.
+The configuration window includes a **Default background image** field with a **Browse** button that opens Foundry's native File Picker. The selected image fills the end-credit screen and is layered over the base background color. The default base is black.
 
 Use the **Background image opacity** slider to control how strongly the artwork appears. At 0% the image is invisible; at 100% it is fully opaque. This is useful for dimming artwork behind bright credit text without having to edit the source image.
+
+Each credit card also has an optional **Card background image** field, a Browse button, a thumbnail and a Use default button. A card-specific image replaces the default while that card is displayed; an empty field inherits the default image (or the base background if none is set). Images use the shared opacity slider and cover the screen. Images are preloaded on each client without delaying the synchronized clock. Changes are stored with the card and follow it when reordered.
 
 ## Macro API
 
@@ -135,10 +137,10 @@ To publish a release:
 
 ```bash
 git add .
-git commit -m "Release v1.0.5"
-git tag v1.0.5
+git commit -m "Release v1.0.6"
+git tag v1.0.6
 git push origin main
-git push origin v1.0.5
+git push origin v1.0.6
 ```
 
 The GitHub Action will create:

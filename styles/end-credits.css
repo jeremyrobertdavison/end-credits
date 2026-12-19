@@ -375,3 +375,28 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Optional card-specific artwork */
+.end-credits-manager .ec-card-art-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.4rem;
+  align-items: end;
+}
+.end-credits-manager .ec-card-art-buttons {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+.end-credits-manager .ec-card-art-thumbnail {
+  grid-column: 1 / -1;
+  height: 4.5rem;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  border-radius: 5px;
+}
+.end-credits-manager .ec-card-art-thumbnail[hidden] { display: none; }
+@media (max-width: 700px) {
+  .end-credits-manager .ec-card-art-field { grid-template-columns: 1fr; }
+}
