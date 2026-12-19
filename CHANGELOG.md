@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.5] - 2026-12-19
+
+### Added
+- Optional synchronized loop-until-stopped playback, with saved configuration, per-cycle progress and late-join support.
+
+### Fixed
+- Cancel the current animation frame when playback stops.
+- Restore the script and stylesheet paths expected by the manifest.
+
 ## [1.0.4] - 2026-10-01
 
 ### Added

@@ -23,6 +23,7 @@ The GM creates a list of credit cards, chooses the total runtime, and End Credit
 - GM can stop a live sequence for everyone.
 - Optional player-side dismiss button.
 - Optional progress bar.
+- Optional **Loop until stopped**: repeats the configured sequence in sync until the GM stops playback.
 - Configurable base background, text, accent color, and text scale.
 - Optional background artwork selected with Foundry's native File Picker.
 - Adjustable background artwork opacity (0–100%) over a black default base.
@@ -75,6 +76,8 @@ seconds per card = total runtime ÷ number of credit cards
 For example, 12 cards over a 120-second runtime gives each card exactly 10 seconds.
 
 Each card fades in near the start of its time slot, remains visible, and fades out near the end. This keeps the whole sequence locked to the runtime selected by the GM.
+
+Enable **Loop until stopped** in the configuration to repeat the entire sequence until **Stop for Everyone** is selected. The progress bar resets each cycle, and late-joining players join at the current server-clock position. The option is off by default.
 
 ## Suggested Credit Card Layout
 
@@ -132,10 +135,10 @@ To publish a release:
 
 ```bash
 git add .
-git commit -m "Release v1.0.4"
-git tag v1.0.4
+git commit -m "Release v1.0.5"
+git tag v1.0.5
 git push origin main
-git push origin v1.0.4
+git push origin v1.0.5
 ```
 
 The GitHub Action will create:

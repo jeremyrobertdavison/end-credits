@@ -10,6 +10,7 @@ const DEFAULT_CONFIG = Object.freeze({
   accentColor: "#d1b06b",
   fontScale: 1,
   showProgress: true,
+  loopUntilStopped: false,
   allowPlayerSkip: false,
   credits: [
     {
@@ -88,6 +89,7 @@ function normalizeConfig(raw = {}) {
     accentColor: sanitizeHex(raw.accentColor, defaults.accentColor),
     fontScale: clamp(Number(raw.fontScale) || defaults.fontScale, 0.65, 1.75),
     showProgress: raw.showProgress !== false,
+    loopUntilStopped: raw.loopUntilStopped === true,
     allowPlayerSkip: Boolean(raw.allowPlayerSkip),
     credits
   };
@@ -132,7 +134,7 @@ Hooks.once("ready", () => {
   if (playback?.id && playback?.startTime && playback?.config) {
     const config = normalizeConfig(playback.config);
     const endTime = Number(playback.startTime) + (config.durationSeconds * 1000);
-    if (serverTime() < endTime) {
+    if (config.loopUntilStopped || serverTime() < endTime) {
       playCredits(config, Number(playback.startTime), String(playback.id));
     }
   }
@@ -334,6 +336,10 @@ function buildManagerContent(config) {
         <label class="ec-checkbox-label">
           <input class="ec-show-progress" type="checkbox" ${config.showProgress ? "checked" : ""}>
           <span>Show progress bar</span>
+        </label>
+        <label class="ec-checkbox-label">
+          <input class="ec-loop-until-stopped" type="checkbox" ${config.loopUntilStopped ? "checked" : ""}>
+          <span>Loop until stopped</span>
         </label>
         <label class="ec-checkbox-label">
           <input class="ec-allow-skip" type="checkbox" ${config.allowPlayerSkip ? "checked" : ""}>
@@ -568,6 +574,7 @@ function collectManagerConfig(root) {
     fontScale: Number(root.querySelector(".ec-font-scale")?.value),
     showProgress: root.querySelector(".ec-show-progress")?.checked,
     allowPlayerSkip: root.querySelector(".ec-allow-skip")?.checked,
+    loopUntilStopped: root.querySelector(".ec-loop-until-stopped")?.checked,
     credits
   });
 }
@@ -726,12 +733,13 @@ function playCredits(rawConfig, startTime, playbackId, { preview = false } = {})
   const renderFrame = () => {
     if (!overlay.isConnected) return;
 
-    const elapsed = Math.max(0, (serverTime() - startTime) / 1000);
+    const totalElapsed = Math.max(0, (serverTime() - startTime) / 1000);
+    const elapsed = config.loopUntilStopped ? totalElapsed % config.durationSeconds : totalElapsed;
     const overall = clamp(elapsed / config.durationSeconds, 0, 1);
 
     if (progressFill) progressFill.style.transform = `scaleX(${overall})`;
 
-    if (elapsed >= config.durationSeconds) {
+    if (!config.loopUntilStopped && elapsed >= config.durationSeconds) {
       overlay.classList.add("ec-finished");
       window.setTimeout(() => {
         if (overlay.isConnected) stopLocalCredits();
@@ -742,6 +750,7 @@ function playCredits(rawConfig, startTime, playbackId, { preview = false } = {})
     if (elapsed < 0.001 && serverTime() < startTime) {
       stage.style.opacity = "0";
       animationFrame = requestAnimationFrame(renderFrame);
+      if (activePlayback?.overlay === overlay) activePlayback.animationFrame = animationFrame;
       return;
     }
 
@@ -768,6 +777,7 @@ function playCredits(rawConfig, startTime, playbackId, { preview = false } = {})
     stage.style.transform = `translateY(${(1 - opacity) * 10}px)`;
 
     animationFrame = requestAnimationFrame(renderFrame);
+    if (activePlayback?.overlay === overlay) activePlayback.animationFrame = animationFrame;
   };
 
   animationFrame = requestAnimationFrame(renderFrame);
